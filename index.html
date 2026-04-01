@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Birthday SMS Manager</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f3; color: #111; min-height: 100vh; padding: 2rem 1rem; }
+  .container { max-width: 700px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 500; margin-bottom: 0.25rem; }
+  .subtitle { font-size: 14px; color: #888; margin-bottom: 1.5rem; }
+  .section { background: #fff; border: 0.5px solid #e0e0e0; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+  .section-title { font-size: 12px; font-weight: 500; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 1rem; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+  label { font-size: 13px; color: #666; }
+  input, select, textarea { width: 100%; padding: 8px 10px; border: 0.5px solid #ddd; border-radius: 8px; font-size: 14px; font-family: inherit; outline: none; background: #fff; color: #111; }
+  input:focus, textarea:focus { border-color: #aaa; }
+  textarea { resize: vertical; line-height: 1.5; }
+  .col-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .col-grid label { font-size: 11px; display: block; margin-bottom: 3px; }
+  .hint { font-size: 12px; color: #aaa; margin-top: 6px; }
+  .btn-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+  .btn-primary { background: #111; color: #fff; border: none; border-radius: 8px; padding: 8px 20px; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-secondary { background: transparent; color: #111; border: 0.5px solid #ccc; border-radius: 8px; padding: 8px 20px; font-size: 14px; cursor: pointer; }
+  .btn-secondary:hover { background: #f5f5f3; }
+  .btn-sms { background: transparent; color: #111; border: 0.5px solid #ccc; border-radius: 8px; padding: 5px 12px; font-size: 12px; cursor: pointer; white-space: nowrap; font-family: inherit; }
+  .btn-sms:hover { background: #f5f5f3; }
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 1rem; }
+  .stat { background: #f5f5f3; border-radius: 8px; padding: 12px; text-align: center; }
+  .stat-num { font-size: 26px; font-weight: 500; }
+  .stat-label { font-size: 12px; color: #888; margin-top: 2px; }
+  .month-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 1rem; }
+  .month-tab { border: 0.5px solid #ddd; border-radius: 8px; padding: 5px 12px; font-size: 13px; cursor: pointer; background: transparent; color: #888; font-family: inherit; }
+  .month-tab.active { background: #111; color: #fff; border-color: #111; }
+  .month-tab.has-bdays { border-color: #378add; color: #185fa5; }
+  .month-tab.has-bdays.active { background: #e6f1fb; color: #185fa5; border-color: #378add; }
+  .regulars-list { display: flex; flex-direction: column; gap: 8px; }
+  .regular-card { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #f9f9f8; border-radius: 8px; }
+  .regular-info { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: #e6f1fb; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; color: #185fa5; flex-shrink: 0; }
+  .regular-name { font-size: 14px; font-weight: 500; }
+  .regular-meta { font-size: 12px; color: #888; }
+  .badge-sent { background: #eaf3de; color: #3b6d11; font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 500; }
+  .send-all-btn { width: 100%; padding: 10px; font-size: 14px; font-weight: 500; border-radius: 8px; cursor: pointer; background: #e6f1fb; color: #185fa5; border: 0.5px solid #378add; font-family: inherit; }
+  .send-all-btn:hover { opacity: 0.85; }
+  .empty { text-align: center; padding: 2rem; color: #bbb; font-size: 14px; }
+  .preview-box { background: #f5f5f3; border-radius: 0 8px 8px 0; padding: 12px; font-size: 13px; line-height: 1.6; margin-top: 8px; border-left: 3px solid #378add; }
+  .sync-msg { font-size: 12px; margin-top: 8px; }
+  .sync-msg.ok { color: #3b6d11; }
+  .sync-msg.err { color: #a32d2d; }
+  .sync-msg.info { color: #888; }
+  .tabs-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  .last-sync { font-size: 12px; color: #3b6d11; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Birthday SMS Manager</h1>
+  <p class="subtitle">Sync your regulars from Google Sheets and send birthday messages.</p>
+
+  <div class="stats-row">
+    <div class="stat"><div class="stat-num" id="stat-total">—</div><div class="stat-label">Total regulars</div></div>
+    <div class="stat"><div class="stat-num" id="stat-this-month">—</div><div class="stat-label">Birthdays this month</div></div>
+    <div class="stat"><div class="stat-num" id="stat-sent">—</div><div class="stat-label">Sent this month</div></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Google Sheets connection</div>
+    <div class="form-group">
+      <label>Apps Script URL</label>
+      <input type="text" id="script-url" value="https://script.google.com/macros/s/AKfycbzBQ7LTgyL140otZY7Drel4OjCPxolovmQHFIItc0y34Fqf-5PIVo7kElD2qQeuM9sqfA/exec" />
+    </div>
+    <div class="form-group">
+      <label>Column numbers (1 = column A, 2 = column B, etc.)</label>
+      <div class="col-grid">
+        <div><label>Name (col B = 2)</label><input type="number" id="col-name" value="2" min="1" /></div>
+        <div><label>Phone (col E = 5)</label><input type="number" id="col-phone" value="5" min="1" /></div>
+        <div><label>Birthday (col D = 4)</label><input type="number" id="col-bday" value="4" min="1" /></div>
+      </div>
+      <div class="hint">Handles M/DD/YYYY, MM/DD/YYYY and most common date formats automatically.</div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="syncSheet()">Connect &amp; sync</button>
+    </div>
+    <div id="sync-msg" class="sync-msg"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Birthday message template</div>
+    <div class="form-group">
+      <label>Use {name} to personalise</label>
+      <textarea id="template" rows="3">Hey {name}! The team at The Local wanted to wish you a very happy birthday month! Hope it's a great one. Come in and celebrate with us soon!</textarea>
+    </div>
+    <div class="preview-box" id="preview"></div>
+  </div>
+
+  <div class="section">
+    <div class="tabs-header">
+      <div class="section-title" style="margin-bottom:0;">Regulars by month</div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span id="last-sync" class="last-sync"></span>
+        <button class="btn-secondary" style="font-size:12px;padding:5px 14px;" onclick="syncSheet()">Sync now</button>
+      </div>
+    </div>
+    <div class="month-tabs" id="month-tabs"></div>
+    <div class="regulars-list" id="regulars-list"></div>
+    <div id="send-row" style="margin-top:12px;display:none;">
+      <button class="send-all-btn" id="send-all-btn" onclick="sendAll()">Send birthday messages to all this month</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+let regulars = [];
+let sentLog = {};
+let activeMonth = MONTHS[new Date().getMonth()];
+
+function loadLocal() {
+  try {
+    const r = localStorage.getItem('bar_regs');
+    const s = localStorage.getItem('bar_sent');
+    const tmpl = localStorage.getItem('bar_template');
+    if (r) regulars = JSON.parse(r);
+    if (s) sentLog = JSON.parse(s);
+    if (tmpl) document.getElementById('template').value = tmpl;
+  } catch(e) {}
+}
+
+function saveLocal() {
+  try {
+    localStorage.setItem('bar_regs', JSON.stringify(regulars));
+    localStorage.setItem('bar_sent', JSON.stringify(sentLog));
+    localStorage.setItem('bar_template', document.getElementById('template').value);
+  } catch(e) {}
+}
+
+function saveSent() {
+  try { localStorage.setItem('bar_sent', JSON.stringify(sentLog)); } catch(e) {}
+}
+
+function parseBirthday(val) {
+  if (!val) return null;
+  let str = String(val).trim();
+
+  // Google Sheets serial number (e.g. 36737)
+  if (/^\d{5}$/.test(str)) {
+    const d = new Date(Math.round((parseFloat(str) - 25569) * 86400 * 1000));
+    return { day: d.getUTCDate(), month: d.getUTCMonth(), year: d.getUTCFullYear(), monthName: MONTHS[d.getUTCMonth()] };
+  }
+
+  // M/D/YYYY or MM/DD/YYYY or M/D/YY
+  const slash = str.split('/');
+  if (slash.length >= 2) {
+    const month = parseInt(slash[0]) - 1;
+    const day = parseInt(slash[1]);
+    let year = slash[2] ? parseInt(slash[2]) : null;
+    if (year && year < 100) year += 1900;
+    if (!isNaN(day) && !isNaN(month) && month >= 0 && month <= 11) {
+      return { day, month, year, monthName: MONTHS[month] };
+    }
+  }
+
+  // YYYY-MM-DD
+  const iso = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) {
+    const month = parseInt(iso[2]) - 1;
+    const day = parseInt(iso[3]);
+    const year = parseInt(iso[1]);
+    if (month >= 0 && month <= 11) return { day, month, year, monthName: MONTHS[month] };
+  }
+
+  return null;
+}
+
+function initials(name) {
+  return name.trim().split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0,2);
+}
+
+async function syncSheet() {
+  const scriptUrl = document.getElementById('script-url').value.trim();
+  const colName  = parseInt(document.getElementById('col-name').value) - 1;
+  const colPhone = parseInt(document.getElementById('col-phone').value) - 1;
+  const colBday  = parseInt(document.getElementById('col-bday').value) - 1;
+  const msgEl = document.getElementById('sync-msg');
+
+  msgEl.textContent = 'Syncing...';
+  msgEl.className = 'sync-msg info';
+
+  try {
+    const resp = await fetch(scriptUrl);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const rows = await resp.json();
+
+    const newRegs = [];
+    let skipped = 0;
+
+    rows.forEach((row, i) => {
+      const name  = String(row[colName]  || '').trim();
+      const phone = String(row[colPhone] || '').trim();
+      const bdayRaw = row[colBday];
+      const bdayStr = (bdayRaw !== undefined && bdayRaw !== null) ? String(bdayRaw).trim() : '';
+
+      if (!name || !phone || !bdayStr) { skipped++; return; }
+      // Skip header rows
+      if (['name','full name','timestamp'].includes(name.toLowerCase())) return;
+
+      const bday = parseBirthday(bdayStr);
+      if (!bday) { skipped++; return; }
+
+      newRegs.push({ id: 'row-' + i, name, phone, day: bday.day, month: bday.month, year: bday.year, monthName: bday.monthName });
+    });
+
+    regulars = newRegs;
+    saveLocal();
+
+    const now = new Date();
+    const timeStr = now.getHours() + ':' + String(now.getMinutes()).padStart(2,'0');
+    msgEl.textContent = newRegs.length + ' regulars synced' + (skipped > 0 ? ', ' + skipped + ' rows skipped' : '') + '.';
+    msgEl.className = 'sync-msg ok';
+    document.getElementById('last-sync').textContent = 'Last synced ' + timeStr;
+    renderAll();
+  } catch(e) {
+    msgEl.textContent = 'Could not reach the Apps Script: ' + e.message;
+    msgEl.className = 'sync-msg err';
+  }
+}
+
+function currentYearKey() { return new Date().getFullYear() + '-' + activeMonth; }
+function isSent(id) { const k = currentYearKey(); return sentLog[k] && sentLog[k].includes(id); }
+function markSent(id) { const k = currentYearKey(); if (!sentLog[k]) sentLog[k] = []; if (!sentLog[k].includes(id)) sentLog[k].push(id); saveSent(); }
+function buildMessage(name) { return document.getElementById('template').value.replace(/\{name\}/gi, name); }
+function renderPreview() { document.getElementById('preview').textContent = buildMessage('Sarah'); }
+
+function renderStats() {
+  const idx = new Date().getMonth();
+  const key = new Date().getFullYear() + '-' + MONTHS[idx];
+  document.getElementById('stat-total').textContent = regulars.length;
+  document.getElementById('stat-this-month').textContent = regulars.filter(r => r.month === idx).length;
+  document.getElementById('stat-sent').textContent = (sentLog[key] || []).length;
+}
+
+function renderTabs() {
+  const tabs = document.getElementById('month-tabs');
+  tabs.innerHTML = '';
+  MONTHS.forEach(m => {
+    const btn = document.createElement('button');
+    btn.className = 'month-tab';
+    btn.textContent = m.slice(0,3);
+    if (regulars.some(r => r.monthName === m)) btn.classList.add('has-bdays');
+    if (m === activeMonth) btn.classList.add('active');
+    btn.onclick = () => { activeMonth = m; renderAll(); };
+    tabs.appendChild(btn);
+  });
+}
+
+function renderList() {
+  const list = document.getElementById('regulars-list');
+  const sendRow = document.getElementById('send-row');
+  const filtered = regulars.filter(r => r.monthName === activeMonth).sort((a,b) => a.day - b.day);
+
+  if (filtered.length === 0) {
+    list.innerHTML = '<div class="empty">No regulars with birthdays in ' + activeMonth + (regulars.length === 0 ? ' — hit Connect & sync to load your sheet' : '') + '</div>';
+    sendRow.style.display = 'none';
+    return;
+  }
+
+  sendRow.style.display = 'block';
+  const unsent = filtered.filter(r => !isSent(r.id));
+  document.getElementById('send-all-btn').textContent = unsent.length === 0
+    ? 'All messages sent for ' + activeMonth
+    : 'Send to all ' + filtered.length + ' in ' + activeMonth + (unsent.length < filtered.length ? ' (' + unsent.length + ' remaining)' : '');
+
+  list.innerHTML = '';
+  filtered.forEach(reg => {
+    const sent = isSent(reg.id);
+    const a = reg.year ? (new Date().getFullYear() - reg.year) : null;
+    const meta = String(reg.month+1).padStart(2,'0') + '/' + String(reg.day).padStart(2,'0') + (reg.year ? '/' + reg.year : '') + (a ? ' · Turning ' + a : '');
+    const card = document.createElement('div');
+    card.className = 'regular-card';
+    card.innerHTML = `
+      <div class="regular-info">
+        <div class="avatar">${initials(reg.name)}</div>
+        <div>
+          <div class="regular-name">${reg.name}</div>
+          <div class="regular-meta">${reg.phone} &nbsp;·&nbsp; ${meta}</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        ${sent
+          ? '<span class="badge-sent">Sent</span>'
+          : `<button class="btn-sms" onclick="sendOne('${reg.id}')">Send SMS ↗</button>`}
+      </div>`;
+    list.appendChild(card);
+  });
+}
+
+function sendOne(id) {
+  const reg = regulars.find(r => r.id === id);
+  if (!reg) return;
+  window.open('sms:' + reg.phone.replace(/\s/g,'') + '?body=' + encodeURIComponent(buildMessage(reg.name)), '_blank');
+  markSent(id);
+  renderAll();
+}
+
+function sendAll() {
+  const filtered = regulars.filter(r => r.monthName === activeMonth && !isSent(r.id));
+  if (!filtered.length) return;
+  filtered.forEach((reg, i) => {
+    setTimeout(() => {
+      window.open('sms:' + reg.phone.replace(/\s/g,'') + '?body=' + encodeURIComponent(buildMessage(reg.name)), '_blank');
+      markSent(reg.id);
+    }, i * 700);
+  });
+  setTimeout(renderAll, filtered.length * 700 + 200);
+}
+
+function renderAll() { renderPreview(); renderStats(); renderTabs(); renderList(); }
+
+document.getElementById('template').addEventListener('input', () => { saveLocal(); renderPreview(); });
+
+loadLocal();
+renderAll();
+</script>
+</body>
+</html>
